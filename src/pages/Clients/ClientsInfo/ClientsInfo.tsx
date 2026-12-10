@@ -14,7 +14,6 @@ import { clientDebtFilter, clientsColumns } from './constants';
 import { IClientDebtFilter, IClientsInfo, clientsInfoApi } from '@/api/clients';
 import { addNotification } from '@/utils';
 import { priceFormat } from '@/utils/priceFormat';
-import { ordersStore } from '@/stores/products';
 import { homeStore } from '@/stores/home/home';
 import { currencyTagUi } from '@/constants/payment';
 
@@ -27,21 +26,46 @@ export const ClientsInfo = observer(() => {
   const { data: clientsInfoData, isLoading: loading } = useQuery({
     queryKey: [
       'getClients',
-      clientsInfoStore.pageNumber,
-      clientsInfoStore.pageSize,
       clientsInfoStore.search,
       clientsInfoStore.debt,
       clientsInfoStore.debtType,
     ],
     queryFn: () =>
       clientsInfoStore.getClients({
-        pageNumber: clientsInfoStore.pageNumber,
-        pageSize: clientsInfoStore.pageSize,
+        // pageNumber: clientsInfoStore.pageNumber,
+        pagination: false,
+        // pageSize: clientsInfoStore.pageSize,
         search: clientsInfoStore.search!,
         debtValue: clientsInfoStore.debt || 0,
         debtType: clientsInfoStore.debtType!,
       }),
   });
+
+  const sortedClients = [...(clientsInfoData?.data?.data || [])].sort(
+    (a, b) => {
+      const nameA = (a.fullname || '').trim();
+      const nameB = (b.fullname || '').trim();
+
+      const getPriority = (name: string) => {
+        if (/^[a-zA-ZÀ-ÿА-Яа-яЎўҚқҒғҲҳ]/.test(name)) return 1;
+        if (/^\d/.test(name)) return 2;
+
+        return 3;
+      };
+
+      const priorityA = getPriority(nameA);
+      const priorityB = getPriority(nameB);
+
+      if (priorityA !== priorityB) {
+        return priorityA - priorityB;
+      }
+
+      return nameA.localeCompare(nameB, 'uz', {
+        sensitivity: 'base',
+        numeric: true,
+      });
+    }
+  );
 
   const { data: ordersStatisticData } = useQuery({
     queryKey: ['getOrdersStatistic'],
@@ -69,10 +93,6 @@ export const ClientsInfo = observer(() => {
     clientsInfoStore.setPageNumber(page);
     clientsInfoStore.setPageSize(pageSize!);
   };
-
-  useEffect(() => () => {
-    clientsInfoStore.reset();
-  }, []);
 
   const rowClassName = (record: IClientsInfo) =>
     record.debtByCurrency[0]?.amount > 0 ? 'error__row'
@@ -158,7 +178,7 @@ export const ClientsInfo = observer(() => {
 
       <DataTable
         columns={clientsColumns}
-        data={clientsInfoData?.data?.data || []}
+        data={sortedClients}
         loading={loading}
         isMobile={isMobile}
         rowClassName={rowClassName}

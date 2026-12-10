@@ -231,6 +231,7 @@ export const AddEditModal = observer(() => {
   const handleModalClose = () => {
     const sellingId = ordersStore.order?.id;
     const shouldNotify = pendingChannelSyncRef.current && !!sellingId;
+
     pendingChannelSyncRef.current = false;
 
     const finish = () => {
@@ -252,6 +253,7 @@ export const AddEditModal = observer(() => {
 
     if (!shouldNotify || !sellingId) {
       finish();
+
       return;
     }
 
